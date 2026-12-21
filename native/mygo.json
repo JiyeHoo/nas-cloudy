@@ -1,0 +1,29 @@
+{
+  "name": "Cloudy",
+  "identifier": "io.github.nya-owo.cloud-nya",
+  "slug": "cloudy",
+  "version": "1.4.2",
+  "out": "build",
+  "fileAssociations": [
+    { "ext": ["mp3"], "name": "MP3 音频", "mimeType": "audio/mpeg", "role": "Viewer" },
+    { "ext": ["flac"], "name": "FLAC 音频", "mimeType": "audio/flac", "role": "Viewer" }
+  ],
+  "updates": {
+    "publicKey": "F3Su/2E+0t0xrBajRl0Ial0MP4+CxMihdafm/ujNAZg=",
+    "github": "nya-owo/cloudy",
+    "deltas": 3
+  },
+  "macos": {
+    "icon": "icon/AppIcon.icon",
+    "minimumSystemVersion": "13.0"
+  },
+  "linux": {
+    "comment": "第三方网易云音乐桌面客户端",
+    "categories": [
+      "AudioVideo",
+      "Audio",
+      "Player"
+    ],
+    "webview": false
+  }
+}

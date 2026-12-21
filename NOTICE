@@ -1,0 +1,9 @@
+Cloudy NAS is a modified version of Cloudy by nya-owo and contributors,
+based on mygo-cloudmusic by egoist. The NAS application and changes are
+distributed under the GNU Affero General Public License version 3.
+Upstream: https://github.com/nya-owo/cloudy
+Revision: 91f5681b6aefc5005be1a43764cc34a1def4bf69
+NAS changes (2026-12-04): browser target, LAN Web Audio, local settings,
+provider transport, a shared NAS login, server-side music library and downloads,
+NAS App Relay packaging. See README.md and scripts/ for building this version.
+BrowserFS 1.4.3, the Go Wasm loader and MyGo retain their licenses in web/vendor.

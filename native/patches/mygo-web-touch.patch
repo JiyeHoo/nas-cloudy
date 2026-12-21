@@ -1,0 +1,81 @@
+--- internal/web/surface.go
++++ internal/web/surface.go
+@@ -140,11 +140,56 @@
+ 		})
+ 	}
+ 
++	// Browsers otherwise deliver a finger as a mouse drag, so scroll views
++	// never move. Use the toolkit's touch recognizer as its native backends do.
++	var fingers platform.TouchGesture
++	touch := func(e js.Value, phase string) bool {
++		if e.Get("pointerType").String() != "touch" {
++			return false
++		}
++		id := uintptr(e.Get("pointerId").Int())
++		stamp := uint32(e.Get("timeStamp").Float())
++		x, y := s.point(e)
++		var events []platform.SurfaceEvent
++		switch phase {
++		case "down":
++			e.Call("preventDefault")
++			s.focus()
++			c.Call("setPointerCapture", e.Get("pointerId"))
++			if e.Get("isPrimary").Bool() {
++				fingers.Reset()
++			}
++			events = fingers.Begin(id, x, y, stamp)
++		case "move":
++			events = fingers.Move(id, x, y)
++		default:
++			events = fingers.End(id, x, y, stamp, phase == "cancel")
++		}
++		for _, ev := range events {
++			if ev.Kind == platform.PointerDown {
++				ev.Clicks = s.clicks.Press(ev.Button, x, y, stamp, platform.DefaultDoubleClick)
++				s.downX, s.downY = x, y
++			}
++			s.send(ev)
++			if ev.Kind == platform.PointerDown {
++				s.drawFrame()
++			}
++		}
++		return true
++	}
+ 	s.on(c, "pointermove", true, func(e js.Value) {
++		if touch(e, "move") {
++			return
++		}
++
+ 		x, y := s.point(e)
+ 		s.send(platform.SurfaceEvent{Kind: platform.PointerMove, X: x, Y: y, Mods: s.mods(e)})
+ 	})
+ 	s.on(c, "pointerdown", false, func(e js.Value) {
++		if touch(e, "down") {
++			return
++		}
++
+ 		e.Call("preventDefault")
+ 		s.focus()
+ 		x, y := s.point(e)
+@@ -166,6 +211,10 @@
+ 		s.send(platform.SurfaceEvent{Kind: platform.PointerDown, X: x, Y: y, Button: b, Clicks: clicks, Mods: s.mods(e)})
+ 	})
+ 	s.on(c, "pointerup", true, func(e js.Value) {
++		if touch(e, "up") {
++			return
++		}
++
+ 		button := e.Get("button").Int()
+ 		if button == 3 || button == 4 {
+ 			return
+@@ -174,6 +223,10 @@
+ 		s.send(platform.SurfaceEvent{Kind: platform.PointerUp, X: x, Y: y, Button: buttonOf(button), Mods: s.mods(e)})
+ 	})
+ 	s.on(c, "pointercancel", true, func(e js.Value) {
++		if touch(e, "cancel") {
++			return
++		}
++
+ 		x, y := s.point(e)
+ 		s.send(platform.SurfaceEvent{Kind: platform.PointerUp, X: x, Y: y, Button: buttonOf(e.Get("button").Int()), Mods: s.mods(e)})
+ 	})

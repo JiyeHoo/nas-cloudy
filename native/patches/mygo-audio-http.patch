@@ -1,0 +1,75 @@
+--- audio/output_js.go
++++ audio/output_js.go
+@@ -86,37 +86,43 @@
+ 		hint = "playback"
+ 	}
+ 	ctx := class.New(map[string]any{"sampleRate": sampleRate, "latencyHint": hint})
++	// Insecure LAN origins do not expose AudioWorklet. Cloudy connects the
++	// same interleaved stereo stream to a ScriptProcessor on those origins.
+ 	if !ctx.Get("audioWorklet").Truthy() {
+-		jsErr = errors.New("audio: this browser has no AudioWorklet")
+-		return jsErr
++		fallback := js.Global().Get("cloudyLegacyAudio")
++		if fallback.Type() != js.TypeFunction {
++			return errors.New("audio: this browser has no supported output")
++		}
++		jsPort = fallback.Invoke(ctx, jsChunks)
++	} else {
++		blob := js.Global().Get("Blob").New([]any{fmt.Sprintf(worklet, jsChunks)}, map[string]any{"type": "text/javascript"})
++		url := js.Global().Get("URL").Call("createObjectURL", blob)
++		done := make(chan error, 1)
++		var ok, fail js.Func
++		ok = js.FuncOf(func(this js.Value, args []js.Value) any {
++			done <- nil
++			return nil
++		})
++		fail = js.FuncOf(func(this js.Value, args []js.Value) any {
++			done <- fmt.Errorf("audio: loading the AudioWorklet failed: %s", js.Global().Get("String").Invoke(args[0]).String())
++			return nil
++		})
++		ctx.Get("audioWorklet").Call("addModule", url).Call("then", ok, fail)
++		err := <-done
++		ok.Release()
++		fail.Release()
++		js.Global().Get("URL").Call("revokeObjectURL", url)
++		if err != nil {
++			jsErr = err
++			return err
++		}
++		node := js.Global().Get("AudioWorkletNode").New(ctx, "mygo-output", map[string]any{
++			"numberOfInputs":     0,
++			"outputChannelCount": []any{channels},
++		})
++		node.Call("connect", ctx.Get("destination"))
++		jsPort = node.Get("port")
+ 	}
+-	blob := js.Global().Get("Blob").New([]any{fmt.Sprintf(worklet, jsChunks)}, map[string]any{"type": "text/javascript"})
+-	url := js.Global().Get("URL").Call("createObjectURL", blob)
+-	done := make(chan error, 1)
+-	var ok, fail js.Func
+-	ok = js.FuncOf(func(this js.Value, args []js.Value) any {
+-		done <- nil
+-		return nil
+-	})
+-	fail = js.FuncOf(func(this js.Value, args []js.Value) any {
+-		done <- fmt.Errorf("audio: loading the AudioWorklet failed: %s", js.Global().Get("String").Invoke(args[0]).String())
+-		return nil
+-	})
+-	ctx.Get("audioWorklet").Call("addModule", url).Call("then", ok, fail)
+-	err := <-done
+-	ok.Release()
+-	fail.Release()
+-	js.Global().Get("URL").Call("revokeObjectURL", url)
+-	if err != nil {
+-		jsErr = err
+-		return err
+-	}
+-	node := js.Global().Get("AudioWorkletNode").New(ctx, "mygo-output", map[string]any{
+-		"numberOfInputs":     0,
+-		"outputChannelCount": []any{channels},
+-	})
+-	node.Call("connect", ctx.Get("destination"))
+-	jsPort = node.Get("port")
+ 	jsPort.Set("onmessage", js.FuncOf(func(this js.Value, args []js.Value) any {
+ 		select {
+ 		case jsCredits <- struct{}{}:

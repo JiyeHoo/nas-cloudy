@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
+  <title>Cloudy</title>
+  <link rel="icon" href="./icon.png" type="image/png">
+  <style>
+    html,body { margin:0; height:100%; overflow:hidden; overscroll-behavior:none; }
+    body { background:#f8fafb; color:#273649; font-family:system-ui,sans-serif; }
+    #mygo { position:fixed; inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); overflow:hidden; }
+    #mygo>iframe { display:block; border:0; transform-origin:top left; }
+    #status { position:fixed; top:47%; left:0; right:0; margin:auto; max-width:30em; padding:0 24px; text-align:center; font-size:15px; line-height:1.6; }
+    noscript { display:block; text-align:center; padding:20vh 1rem; }
+    @media(prefers-color-scheme:dark){body{background:#17191c;color:#dde2e7}}
+  </style>
+  <script src="./boot.js" type="module"></script>
+</head>
+<body>
+  <main id="mygo" aria-label="Cloudy 音乐播放器"></main>
+  <div id="status" role="status">正在打开 Cloudy…</div>
+  <noscript>请启用 JavaScript 以打开 Cloudy。</noscript>
+</body>
+</html>

@@ -1,0 +1,60 @@
+--- internal/web/web.go
++++ internal/web/web.go
+@@ -19,6 +19,7 @@
+ 	"errors"
+ 	"runtime"
+ 	"strconv"
++	"strings"
+ 	"sync"
+ 	"syscall/js"
+ 	"time"
+@@ -346,8 +347,47 @@
+ 
+ type dialogs struct{}
+ 
+-func (dialogs) ShowOpenDialog(_ platform.Window, _ *platform.OpenDialogOptions, cb func([]string, error)) {
+-	cb(nil, errUnsupported)
++func (dialogs) ShowOpenDialog(_ platform.Window, o *platform.OpenDialogOptions, cb func([]string, error)) {
++	if o.OpenDirectories {
++		cb(nil, errUnsupported)
++		return
++	}
++	var accepts []string
++	for _, filter := range o.Filters {
++		for _, ext := range filter.Extensions {
++			if ext != "*" {
++				accepts = append(accepts, "."+ext)
++			}
++		}
++	}
++	var ok, fail js.Func
++	ok = js.FuncOf(func(_ js.Value, args []js.Value) any {
++		defer ok.Release()
++		defer fail.Release()
++		files := args[0]
++		var names []string
++		var data [][]byte
++		for i := 0; i < files.Length(); i++ {
++			f := files.Index(i)
++			buf := f.Get("bytes")
++			bytes := make([]byte, buf.Length())
++			js.CopyBytesToGo(bytes, buf)
++			names, data = append(names, f.Get("name").String()), append(data, bytes)
++		}
++		if len(names) == 0 {
++			cb(nil, nil)
++		} else {
++			cb(drops.add(names, data), nil)
++		}
++		return nil
++	})
++	fail = js.FuncOf(func(_ js.Value, args []js.Value) any {
++		defer ok.Release()
++		defer fail.Release()
++		cb(nil, errors.New(args[0].Get("message").String()))
++		return nil
++	})
++	js.Global().Call("cloudyPickFiles", strings.Join(accepts, ","), o.Multiple).Call("then", ok, fail)
+ }
+ 
+ func (dialogs) ShowSaveDialog(_ platform.Window, _ *platform.SaveDialogOptions, cb func(string, error)) {
